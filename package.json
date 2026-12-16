@@ -1,6 +1,6 @@
 {
   "name": "@farryq/llmmock",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency local OpenAI & Anthropic API mock server for deterministic AI agent testing in CI — real SSE streaming, tool_calls/tool_use simulation, HTTP 429/503 chaos fault injection & request assertion inspector.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createLlmMockServer, type MockScenarioRule } from "./server.js";
+import { createLlmMockServer, loadCassetteFile, type MockScenarioRule } from "./server.js";
 
 function argVal(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -10,14 +10,15 @@ function argVal(args: string[], flag: string): string | undefined {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.includes("-h") || args.includes("--help")) {
-    console.log(`llmmock v0.1.0 — Zero-dependency local OpenAI & Anthropic mock server for CI
+    console.log(`llmmock v0.2.0 — Zero-dependency local OpenAI & Anthropic mock server for CI
 
 Usage:
-  llmmock [--port 4141] [--host 127.0.0.1] [--scenarios <rules.json>] [--latency-ms 0] [--default-response "..."]
+  llmmock [--port 4141] [--host 127.0.0.1] [--scenarios <rules.json>] [--cassette <cassette.json>] [--latency-ms 0]
 
 Endpoints:
-  POST /v1/chat/completions   (OpenAI JSON, SSE stream, tool_calls)
-  POST /v1/messages           (Anthropic JSON, SSE stream, tool_use)
+  POST /v1/chat/completions   (OpenAI Chat Completions JSON, SSE stream, tool_calls)
+  POST /v1/responses          (OpenAI Responses API JSON & function_call)
+  POST /v1/messages           (Anthropic Messages JSON, SSE stream, tool_use)
   GET  /v1/models
   GET  /__llmmock/requests    (inspect recorded requests)
   DELETE /__llmmock/requests  (clear recorded requests)`);
@@ -31,10 +32,14 @@ Endpoints:
   const defaultLatencyMs = latencyRaw && Number.isFinite(Number(latencyRaw)) ? Number(latencyRaw) : 0;
   const defaultResponse = argVal(args, "--default-response");
   const scenariosPath = argVal(args, "--scenarios") ?? argVal(args, "-s");
+  const cassettePath = argVal(args, "--cassette");
 
   let rules: MockScenarioRule[] = [];
   if (scenariosPath) {
-    rules = JSON.parse(fs.readFileSync(path.resolve(scenariosPath), "utf8")) as MockScenarioRule[];
+    rules.push(...(JSON.parse(fs.readFileSync(path.resolve(scenariosPath), "utf8")) as MockScenarioRule[]));
+  }
+  if (cassettePath) {
+    rules.push(...loadCassetteFile(path.resolve(cassettePath)));
   }
 
   const handle = await createLlmMockServer({ port, host, defaultLatencyMs, defaultResponse, rules });

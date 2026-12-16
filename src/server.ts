@@ -1,5 +1,28 @@
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+
+export interface CassetteEntry {
+  promptMatch: string;
+  model?: string;
+  response?: string;
+  toolCalls?: MockToolCall[];
+}
+
+export function loadCassetteFile(filePath: string): MockScenarioRule[] {
+  const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as { entries?: CassetteEntry[] } | CassetteEntry[];
+  const list = Array.isArray(raw) ? raw : raw.entries ?? [];
+  return list.map((e) => ({
+    match: e.promptMatch,
+    model: e.model,
+    response: e.response,
+    toolCalls: e.toolCalls,
+  }));
+}
+
+export function saveCassetteFile(filePath: string, entries: CassetteEntry[]): void {
+  fs.writeFileSync(filePath, JSON.stringify({ version: 1, entries }, null, 2) + "\n", "utf8");
+}
 
 export interface MockToolCall {
   name: string;
@@ -50,6 +73,13 @@ function sleep(ms: number): Promise<void> {
 }
 
 function extractPromptText(body: Record<string, unknown>): string {
+  if (typeof body.input === "string") return body.input;
+  if (Array.isArray(body.input)) {
+    return (body.input as Array<Record<string, unknown>>)
+      .map((item) => (typeof item.content === "string" ? item.content : typeof item.text === "string" ? item.text : ""))
+      .filter(Boolean)
+      .join("\n");
+  }
   const messages = body.messages;
   if (!Array.isArray(messages)) return "";
   const texts: string[] = [];
@@ -146,7 +176,7 @@ export async function createLlmMockServer(options: LlmMockOptions = {}): Promise
       return;
     }
 
-    if (method === "POST" && (reqPath === "/v1/chat/completions" || reqPath === "/v1/messages")) {
+    if (method === "POST" && (reqPath === "/v1/chat/completions" || reqPath === "/v1/messages" || reqPath === "/v1/responses")) {
       const body = await readJsonBody(req);
       const model = typeof body.model === "string" ? body.model : reqPath === "/v1/messages" ? "claude-sonnet-4-5" : "gpt-4o";
       const stream = Boolean(body.stream);
@@ -180,6 +210,39 @@ export async function createLlmMockServer(options: LlmMockOptions = {}): Promise
       const promptTokens = estimateTokens(promptText);
       const completionTokens = estimateTokens(text);
       const id = `mock_${turn}_${Date.now()}`;
+
+      if (reqPath === "/v1/responses") {
+        const outputItems =
+          toolCalls && toolCalls.length > 0
+            ? toolCalls.map((tc, i) => ({
+                type: "function_call",
+                id: `fc_${turn}_${i + 1}`,
+                call_id: `call_${turn}_${i + 1}`,
+                name: tc.name,
+                arguments: JSON.stringify(tc.arguments),
+              }))
+            : [
+                {
+                  type: "message",
+                  id: `msg_${turn}`,
+                  role: "assistant",
+                  content: [{ type: "output_text", text }],
+                },
+              ];
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: `resp_${turn}_${Date.now()}`,
+            object: "response",
+            model,
+            status: "completed",
+            output: outputItems,
+            output_text: toolCalls?.length ? "" : text,
+            usage: { input_tokens: promptTokens, output_tokens: completionTokens, total_tokens: promptTokens + completionTokens },
+          })
+        );
+        return;
+      }
 
       if (reqPath === "/v1/chat/completions") {
         if (stream) {
