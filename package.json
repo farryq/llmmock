@@ -1,0 +1,53 @@
+{
+  "name": "@farryq/llmmock",
+  "version": "0.1.0",
+  "description": "Zero-dependency local OpenAI & Anthropic API mock server for deterministic AI agent testing in CI — real SSE streaming, tool_calls/tool_use simulation, HTTP 429/503 chaos fault injection & request assertion inspector.",
+  "type": "module",
+  "license": "MIT",
+  "author": "farryq",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farryq/llmmock.git"
+  },
+  "homepage": "https://github.com/farryq/llmmock#readme",
+  "bugs": {
+    "url": "https://github.com/farryq/llmmock/issues"
+  },
+  "keywords": [
+    "llm",
+    "openai",
+    "anthropic",
+    "mock-server",
+    "testing",
+    "ai-agents",
+    "sse",
+    "tool-calling",
+    "ci",
+    "cli"
+  ],
+  "bin": {
+    "llmmock": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.4"
+  }
+}
