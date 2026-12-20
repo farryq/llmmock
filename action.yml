@@ -1,0 +1,29 @@
+name: "llmmock OpenAI & Anthropic Mock Server"
+description: "Start a zero-dependency local OpenAI & Anthropic mock server in CI for deterministic AI agent tests."
+author: "farryq"
+branding:
+  icon: "server"
+  color: "green"
+inputs:
+  port:
+    description: "Port to listen on"
+    required: false
+    default: "4141"
+  status-code:
+    description: "Optional HTTP status code for chaos fault injection (e.g. 429)"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - shell: bash
+      run: |
+        EXTRA=""
+        if [ -n "${{ inputs.status-code }}" ]; then EXTRA="--status-code ${{ inputs.status-code }}"; fi
+        nohup npx -y @farryq/llmmock@0.4.0 --port "${{ inputs.port }}" $EXTRA --quiet > /tmp/llmmock.log 2>&1 &
+        sleep 1
+        echo "OPENAI_BASE_URL=http://127.0.0.1:${{ inputs.port }}/v1" >> "$GITHUB_ENV"
+        echo "ANTHROPIC_BASE_URL=http://127.0.0.1:${{ inputs.port }}" >> "$GITHUB_ENV"

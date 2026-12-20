@@ -36,6 +36,14 @@ expect(mock.requests()).toHaveLength(2);
 await mock.close();
 ```
 
+## GitHub Actions
+
+```yaml
+- uses: farryq/llmmock@v0.4.0
+  with:
+    port: "4141"
+```
+
 ## Related AI Agent Engineering Tools
 
 - **Debug Agent Trajectories & Tool Loops**: [`@farryq/agenttrace`](https://github.com/farryq/agenttrace)
